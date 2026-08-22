@@ -50,6 +50,7 @@
       vx_std: 0.5             # vx 采样标准差
       vy_std: 0.2             # vy 采样标准差
       wz_std: 0.4             # wz 采样标准差
+      regenerate_noises: false  # 关闭 MPPI 噪声后台线程
 
       # ══════════════════════════════════════════════════════════════════════
       # Critic 参数
@@ -86,6 +87,8 @@
       # CostCritic：直接使用 costmap 代价进行避障惩罚（推荐启用）
       CostCritic:
         enabled: true
+        num_threads: 8
+        chunk_size: 1
         cost_power: 1
         cost_weight: 3.81
         critical_cost: 100.0      # costmap 代价 ≥ 253 时施加此惩罚
@@ -159,4 +162,3 @@
         enabled: false
         cost_power: 1
         cost_weight: 10.0
-

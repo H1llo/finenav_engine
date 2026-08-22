@@ -4,6 +4,7 @@ project(finenav_mppi_controller)
 find_package(ament_cmake REQUIRED)
 find_package(eigen3_cmake_module REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(OpenMP REQUIRED)
 include_directories(
   include
 )
@@ -103,9 +104,18 @@ set(libraries mppi_controller mppi_critics)
 
 foreach(lib IN LISTS libraries)
   target_compile_options(${lib} PUBLIC -fconcepts)
-  target_link_libraries(${lib} Eigen3::Eigen finenav_mppi_controller_params)
+  # Eigen's alignment setting is part of the effective ABI for the dynamic
+  # arrays shared between the optimizer, controller, and critics. Keep every
+  # target that compiles MPPI Eigen code on the same 16-byte contract.
+  target_compile_definitions(${lib} PUBLIC EIGEN_MAX_ALIGN_BYTES=16)
+  target_link_libraries(${lib}
+    Eigen3::Eigen
+    finenav_mppi_controller_params
+  )
   ament_target_dependencies(${lib} ${dependencies_pkgs})
 endforeach()
+
+target_link_libraries(mppi_critics OpenMP::OpenMP_CXX)
 
 install(
   TARGETS ${libraries}
@@ -196,6 +206,33 @@ if(BUILD_TESTING)
     mppi_critics
     finenav_mppi_controller_params
   )
+  ament_add_gtest(cost_critic_parallel_test
+    test/cost_critic_parallel_test.cpp
+  )
+  ament_target_dependencies(cost_critic_parallel_test ${dependencies_pkgs})
+  target_include_directories(cost_critic_parallel_test PRIVATE include)
+  target_link_libraries(
+    cost_critic_parallel_test
+    mppi_critics
+    finenav_mppi_controller_params
+  )
+  ament_add_gtest(cost_critic_heavy_benchmark_test
+    test/cost_critic_heavy_benchmark_test.cpp
+  )
+  ament_target_dependencies(cost_critic_heavy_benchmark_test ${dependencies_pkgs})
+  target_include_directories(cost_critic_heavy_benchmark_test PRIVATE include benchmark)
+  target_link_libraries(
+    cost_critic_heavy_benchmark_test
+    mppi_critics
+    finenav_mppi_controller_params
+  )
+  get_filename_component(finenav_workspace_install_dir "${CMAKE_INSTALL_PREFIX}" DIRECTORY)
+  set(finenav_collision_model_test_library_dir
+    "${finenav_workspace_install_dir}/finenav_collision_model/lib")
+  foreach(test_target IN ITEMS cost_critic_parallel_test cost_critic_heavy_benchmark_test)
+    set_tests_properties(${test_target} PROPERTIES ENVIRONMENT
+      "LD_LIBRARY_PATH=$<TARGET_FILE_DIR:mppi_critics>:${finenav_collision_model_test_library_dir}:$ENV{LD_LIBRARY_PATH}")
+  endforeach()
   ament_add_gtest(models_eigen_test
     test/models_eigen_test.cpp
   )

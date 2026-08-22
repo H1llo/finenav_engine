@@ -10,6 +10,7 @@ target_link_libraries(terrain_lib
         ${OpenCV_LIBRARIES}
         ${PCL_LIBRARIES}
 )
+target_compile_definitions(terrain_lib PUBLIC EIGEN_MAX_ALIGN_BYTES=16)
 
 target_include_directories(terrain_lib PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

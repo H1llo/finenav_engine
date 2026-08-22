@@ -17,6 +17,7 @@
 
 #include <string>
 #include <memory>
+#include <stdexcept>
 
 //#include "finenav_mppi_controller/tools/path_handler.hpp"
 //#include "finenav_mppi_controller/tools/trajectory_visualizer.hpp"
@@ -72,8 +73,18 @@ public:
     using ConfigType = finenav_mppi_controller::Params;
     void configure(const ConfigType& params) {              //应该传入参数 因测试先去除
 
+        if (params.CostCritic.num_threads <= 0 || params.CostCritic.chunk_size <= 0) {
+            throw std::invalid_argument(
+                "CostCritic.num_threads and CostCritic.chunk_size must be greater than zero");
+        }
+
         registerCritic(std::make_unique<critics::ConstraintCritic>());
-        registerCritic(std::make_unique<critics::CostCritic>());
+        critics::CostCriticExecutionOptions cost_critic_options;
+        cost_critic_options.num_threads = static_cast<std::size_t>(
+          params.CostCritic.num_threads);
+        cost_critic_options.chunk_size = static_cast<std::size_t>(
+          params.CostCritic.chunk_size);
+        registerCritic(std::make_unique<critics::CostCritic>(cost_critic_options));
         registerCritic(std::make_unique<critics::GoalAngleCritic>());
         registerCritic(std::make_unique<critics::GoalCritic>());
         registerCritic(std::make_unique<critics::PathAlignCritic>());
@@ -95,10 +106,6 @@ public:
     }
 
      std::optional<finenav::DataPacket<OutputProfile>>plan(const finenav::PlanningContext<MPPIController>& ctx, const IMapView& map_view) {
-        using Clock = std::chrono::steady_clock;
-        using Ms    = std::chrono::duration<double, std::milli>;
-        const auto t_plan_start = Clock::now();
-
         if (ctx.ref_traj.poses.empty()) {
             return std::nullopt;
         }
@@ -116,13 +123,11 @@ public:
         start_pose_stamped.header.stamp = rclcpp::Clock().now();
         start_pose_stamped.header.frame_id = "map";
 
-        const auto t_optimize_start= Clock::now();
         auto optimization_result = computeVelocityCommands(
             start_pose_stamped,
             robot_state.twist,  // 直接使用当前实际速度
             map_view
             );
-        const double ms_optimize = Ms(Clock::now() - t_optimize_start).count();
 
         // 装填输出轨迹
 
@@ -150,17 +155,6 @@ public:
         twist.angular.z = control_seq(i, 1);
         twist.linear.y  = control_seq(i, 2);
         traj.twists.push_back(twist);
-    }
-
-    const double ms_total = Ms(Clock::now() - t_plan_start).count();
-    {
-        static rclcpp::Clock throttle_clk{RCL_STEADY_TIME};
-        RCLCPP_INFO_THROTTLE(
-            rclcpp::get_logger("MPPIController"), throttle_clk, 2000,
-            "\n[MPPIController] plan() timing\n"
-            "  evalControl (optimize) : %7.2f ms\n"
-            "  total plan()           : %7.2f ms",
-            ms_optimize, ms_total);
     }
 
     return traj;
