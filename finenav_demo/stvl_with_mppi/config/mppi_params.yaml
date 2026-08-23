@@ -17,7 +17,6 @@
 #    在本配置文件中通过各 Critic 的 enabled 字段来启用/禁用。
 #
 # 2. 以下 nav2 参数在 finenav_mppi_controller 中【尚未实现】，设置无效：
-#      ax_max / ax_min / ay_max / ay_min / az_max  （加速度约束）
 #      prune_distance                              （轨迹裁剪距离）
 #      reset_period                                （重置周期）
 #      regenerate_noises                           （噪声重新生成）
@@ -33,7 +32,7 @@
 
       # ── 轨迹优化器基础参数 ─────────────────────────────────────────────────
       time_steps: 30          # 每条候选轨迹的时间步数
-      model_dt: 0.05          # 单步时长 (s)，确保 controller_period == model_dt
+      model_dt: 0.05          # 单步时长 (s)，应与 TrackingPolicy.frequency_hz 的倒数一致
       batch_size: 3000       # 每次迭代的采样轨迹数
       iteration_count: 1      # 每个控制周期内的优化迭代次数（实时性考虑设为 1）
       temperature: 0.3        # 0→ 只取最优轨迹；很大 → 近均匀平均
@@ -45,6 +44,15 @@
       vx_min: -0.35           # 最小前向速度（负值允许倒退）
       vy_max: 0.0             # 最大横向速度（差速底盘设为 0）
       wz_max: 2.0            # 最大角速度 (rad/s)
+
+      # ── 加速度约束 ──────────────────────────────────────────────────────────
+      # 首个控制点相对框架注入的当前反馈速度限幅，后续控制点
+      # 相对上一个控制点限幅。单位：m/s^2、rad/s^2。
+      ax_min: -1.0
+      ax_max: 1.0
+      ay_min: -1.0
+      ay_max: 1.0
+      az_max: 3.0
 
       # ── 噪声采样标准差 ────────────────────────────────────────────────────
       vx_std: 0.5             # vx 采样标准差
