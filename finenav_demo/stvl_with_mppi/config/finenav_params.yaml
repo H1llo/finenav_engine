@@ -73,8 +73,8 @@ hello_finenav:
       use_simple_z_threshold: true
       z_obstacle_threshold: 0.03    # [m] 高于机器人当前 Z 多少即视为障碍
     stvl_manager:
-      decay_time_sec: 2.0
-      decay_time_fov_sec: 2.0
+      decay_time_sec: 1000.0
+      decay_time_fov_sec: 1000.0
       min_range: 0.0
       max_range: 50.0
       min_angle: 0.0

@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -77,6 +78,7 @@ public:
     using Context = finenav::PlanningContext<MPPIController>;
     using ConfigType = finenav_mppi_controller::Params;
     void configure(const ConfigType& params) {              //应该传入参数 因测试先去除
+        std::lock_guard<std::mutex> lock(operation_mutex_);
         if (params.CostCritic.num_threads <= 0 || params.CostCritic.chunk_size <= 0) {
             throw std::invalid_argument(
                 "CostCritic.num_threads and CostCritic.chunk_size must be greater than zero");
@@ -159,11 +161,8 @@ public:
        //TODO:初始化过程需要完善
     }
 
-     // ControlLayer owns one tracking worker for this planner. A pending goal is
-     // accepted at the loop boundary, so reset() and plan() do not run concurrently.
-     // Do not serialize the full optimizer call here: it would make goal preemption
-     // wait for the complete MPPI horizon and can stall the action server.
      std::optional<finenav::DataPacket<OutputProfile>>plan(const finenav::PlanningContext<MPPIController>& ctx, const IMapView& map_view) {
+        std::lock_guard<std::mutex> lock(operation_mutex_);
         if (ctx.ref_traj.poses.empty()) {
             return std::nullopt;
         }
@@ -241,6 +240,7 @@ public:
    *        a zero warm-start, independent of any previous planning direction.
    */
   void reset() {
+      std::lock_guard<std::mutex> lock(operation_mutex_);
       // Called by ControlLayer at the episode boundary on the same worker as plan().
       const auto generation = visualization_generation_.fetch_add(
         1, std::memory_order_relaxed) + 1;
@@ -315,6 +315,9 @@ protected:
     std::atomic<std::uint64_t> visualization_generation_{0};
     Optimizer optimizer_;
   std::vector<std::unique_ptr<critics::CriticFunction>> critics_;
+    // Serialize parameter reconfiguration, episode reset, and planning so
+    // optimizer-owned objects are never rebuilt while plan() is using them.
+    std::mutex operation_mutex_;
 
 };
 
