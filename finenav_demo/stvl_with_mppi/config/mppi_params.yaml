@@ -20,7 +20,6 @@
 #      prune_distance                              （轨迹裁剪距离）
 #      reset_period                                （重置周期）
 #      regenerate_noises                           （噪声重新生成）
-#      visualize / TrajectoryVisualizer            （轨迹可视化开关）
 #      PathAngleCritic.mode                        （路径角度评估模式）
 #
 # 3. 不再支持 RotationShimController 外壳，直接使用 MPPIController。
@@ -59,6 +58,21 @@
       vy_std: 0.2             # vy 采样标准差
       wz_std: 0.4             # wz 采样标准差
       regenerate_noises: false  # 关闭 MPPI 噪声后台线程
+
+      # ── RViz 调试可视化 ───────────────────────────────────────────────────
+      # 候选轨迹按 trajectory_step/time_step 下采样，避免每个控制周期发布
+      # 完整 3000 x 30 批次。消息使用 map 和零时间戳，这是可视化诊断约定，
+      # 不代表传感器测量时间。生产部署可将 visualize 设为 false。
+      visualize: true
+      visualizer_node_name: "finenav_mppi_visualizer"
+      visualizer_frame_id: "map"
+      visualizer_trajectory_topic: "/mppi_debug/trajectories"
+      visualizer_optimal_path_topic: "/mppi_debug/optimal_trajectory"
+      visualizer_reference_path_topic: "/mppi_debug/reference_path"
+      visualizer_trajectory_step: 5
+      visualizer_time_step: 3
+      visualizer_max_trajectories: 500
+      visualizer_publish_rate: 10.0
 
       # ══════════════════════════════════════════════════════════════════════
       # Critic 参数
